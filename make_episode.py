@@ -65,12 +65,39 @@ def resume(texte, max_car=320):
     return out[:max_car]
 
 
+WPCOM_SITE_ID = os.environ.get("KATV_WPCOM_ID", "256529645")
+UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+                    "(KHTML, like Gecko) Chrome/130.0 Safari/537.36 KompasActuTV"}
+
+
+def articles_wpcom():
+    """Secours : API publique WordPress.com (Jetpack), non bloquee par l'hebergeur."""
+    url = f"https://public-api.wordpress.com/rest/v1.1/sites/{WPCOM_SITE_ID}/posts/"
+    params = {"number": NB_ARTICLES, "fields": "title,excerpt,URL,featured_image,categories"}
+    r = requests.get(url, params=params, timeout=30, headers=UA)
+    r.raise_for_status()
+    res = []
+    for p in r.json().get("posts", []):
+        cats = list((p.get("categories") or {}).keys())
+        res.append({
+            "titre": nettoyer(p.get("title", "")),
+            "resume": resume(nettoyer(p.get("excerpt", ""))),
+            "rubrique": nettoyer(cats[0]) if cats else "",
+            "image": p.get("featured_image") or None,
+            "lien": p.get("URL", SITE),
+        })
+    return res
+
+
 def articles():
     url = f"{SITE}/wp-json/wp/v2/posts"
     params = {"per_page": NB_ARTICLES, "_embed": "wp:featuredmedia,wp:term"}
-    r = requests.get(url, params=params, timeout=30,
-                     headers={"User-Agent": "KompasActuTV/1.0"})
-    r.raise_for_status()
+    try:
+        r = requests.get(url, params=params, timeout=30, headers=UA)
+        r.raise_for_status()
+    except Exception as e:
+        print("Site direct indisponible, passage par WordPress.com :", str(e)[:120])
+        return articles_wpcom()
     res = []
     for p in r.json():
         emb = p.get("_embedded", {})
