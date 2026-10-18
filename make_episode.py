@@ -186,8 +186,21 @@ def diapo_fin(jour, chemin):
     img.save(chemin)
 
 
-async def voix(texte, chemin):
+async def voix_edge(texte, chemin):
     await edge_tts.Communicate(texte, VOIX, rate="+0%").save(str(chemin))
+
+
+def voix(texte, chemin):
+    """Voix gratuite : Microsoft Edge en priorite, Google (gTTS) en secours."""
+    for essai in range(3):
+        try:
+            asyncio.run(voix_edge(texte, chemin))
+            return
+        except Exception as e:
+            print(f"Voix Edge indisponible (essai {essai + 1}) :", str(e)[:120])
+    from gtts import gTTS
+    gTTS(texte, lang="fr", tld="fr").save(str(chemin))
+    print("Voix de secours gTTS utilisee")
 
 
 def segment_video(image, audio, sortie):
@@ -227,7 +240,7 @@ def main():
         else:
             i = int(cle[1:])
             diapo_article(liste[i - 1], i, len(liste), jour, png)
-        asyncio.run(voix(texte, mp3))
+        voix(texte, mp3)
         segment_video(png, mp3, mp4)
         morceaux.append(mp4)
         print("OK", cle)
